@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Filtro de seguridad :O</title>
+    <style>
+        body { font-family: 'Courier New', Courier, monospace; background-color: #0d0d0d; color: #ff3e3e; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
+        .captcha-box { background: #1a1a1a; border: 2px solid #ff3e3e; padding: 25px; width: 400px; text-align: center; position: relative; box-shadow: 0 0 30px rgba(255,62,62,0.1); }
+        .progress-container { background: #222; height: 15px; border: 1px solid #444; margin: 15px 0; overflow: hidden; }
+        .progress-fill { background: #ff3e3e; height: 100%; width: 0%; transition: width 0.4s; }
+        .timer-zone { font-weight: bold; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 1px; }
+        input { background: #000; border: 1px solid #ff3e3e; color: #fff; padding: 12px; width: 85%; margin: 10px 0; text-align: center; font-size: 1.1rem; }
+        button { background: #ff3e3e; color: #000; border: none; padding: 15px; cursor: pointer; font-weight: bold; width: 100%; margin-top: 10px; font-family: 'Courier New'; }
+        button:hover { background: #cc0000; }
+        #loading-overlay { display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); z-index: 10; flex-direction: column; justify-content: center; align-items: center; color: #fff; }
+        .spinner { border: 4px solid #333; border-top: 4px solid #ff3e3e; border-radius: 50%; width: 40px; height: 40px; animation: spin 0.8s linear infinite; margin-bottom: 15px; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+<div class="captcha-box">
+    <div id="loading-overlay">
+        <div class="spinner"></div>
+        <p id="loading-text">ANALIZANDO...</p>
+    </div>
+
+    <h2 style="font-size: 1.2rem;">PERO ANTES...</h2>
+    <div class="timer-zone">TIEMPO RESTANTE: <span id="time-left">10</span>s</div>
+    
+    <div class="progress-container">
+        <div id="bar" class="progress-fill"></div>
+    </div>
+    <p style="font-size: 13px; color: #888;">Progreso: <span id="current-step">1</span> / 12</p>
+
+    <div id="challenge-area" style="min-height: 130px; display: flex; flex-direction: column; justify-content: center; align-items: center;">
+        </div>
+
+    <button id="main-btn" onclick="validate()">ENVIAR RESPUESTA AL SISTEMA</button>
+</div>
+
+<script>
+    let step = 1;
+    let timeLeft = 10;
+    let timer;
+    let currentSolution = "";
+    let isFleeing = false;
+
+    const challenges = [
+        () => { 
+            const n1 = Math.floor(Math.random()*15); const n2 = Math.floor(Math.random()*15);
+            currentSolution = (n1 + n2).toString();
+            return `<br>¿Cuánto es <b>${n1} + ${n2}</b>?`;
+        },
+        () => {
+            currentSolution = "NoSoyUnRobot";
+            return `Escribe respetando las mayúsculas:<br><b style="color:white">NoSoyUnRobot</b>`;
+        },
+        () => {
+            const n1 = Math.floor(Math.random()*10) + 2; const n2 = Math.floor(Math.random()*10) + 2;
+            currentSolution = (n1 * n2).toString();
+            return `<br>¿Cuánto es <b>${n1} x ${n2}</b>`;
+        },
+        () => {
+            isFleeing = true;
+            currentSolution = "CLICK";
+            return `<br>Haz clic en el botón de enviar`;
+        }
+    ];
+
+    function startTimer() {
+        clearInterval(timer);
+        timeLeft = 10;
+        document.getElementById('time-left').innerText = timeLeft;
+        timer = setInterval(() => {
+            timeLeft--;
+            document.getElementById('time-left').innerText = timeLeft;
+            if (timeLeft <= 0) {
+                handleTimeout();
+            }
+        }, 1000);
+    }
+
+    function handleTimeout() {
+        clearInterval(timer);
+        if (Math.random() > 0.5 || step === 1) {
+            alert("¡ERROR DE TIEMPO! Lamentablemente, el sistema se ha reiniciado al paso 1 unu");
+            step = 1;
+        } else {
+            alert("¡DEMASIADO LENTO! El sistema ha retrocedido un paso :/");
+            step--;
+        }
+        updateUI();
+        loadChallenge();
+    }
+
+    function loadChallenge() {
+        isFleeing = false;
+        const btn = document.getElementById('main-btn');
+        btn.style.position = "static";
+        
+        const area = document.getElementById('challenge-area');
+        const randomChallenge = challenges[Math.floor(Math.random() * challenges.length)];
+        area.innerHTML = `<p>${randomChallenge()}</p><input type="text" id="user-input" autocomplete="off">`;
+        
+        if(currentSolution === "CLICK") {
+            document.getElementById('user-input').style.display = "none";
+        }
+        startTimer();
+    }
+
+    document.getElementById('main-btn').onmouseover = function() {
+        if(isFleeing) {
+            this.style.position = "absolute";
+            this.style.width = "140px";
+            this.style.left = Math.random() * 250 + "px";
+            this.style.top = Math.random() * 400 + "px";
+        }
+    };
+
+    function validate() {
+        const input = document.getElementById('user-input');
+        const val = input ? input.value : "CLICK";
+
+        if (val === currentSolution || (currentSolution === "CLICK")) {
+            showLoading();
+        } else {
+            alert("¡VALOR INCORRECTO! Intenta de nuevo");
+            loadChallenge();
+        }
+    }
+
+    function showLoading() {
+        clearInterval(timer);
+        const overlay = document.getElementById('loading-overlay');
+        overlay.style.display = "flex";
+        
+        setTimeout(() => {
+            overlay.style.display = "none";
+            if (step >= 12) {
+                alert("¡BUEN TRABAJO ABRIL :3! Puedes continuar...");
+                window.location.href = "https://drive.google.com/file/d/1FSbYTJanvW9lA4bCYr_4I3bC4E3RXCvx/view?usp=drive_link";
+            } else {
+                step++;
+                updateUI();
+                loadChallenge();
+            }
+        }, 3000);
+    }
+
+    function updateUI() {
+        document.getElementById('current-step').innerText = step;
+        document.getElementById('bar').style.width = (step / 12 * 100) + "%";
+    }
+
+    loadChallenge();
+</script>
+
+</body>
+</html>
